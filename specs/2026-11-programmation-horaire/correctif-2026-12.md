@@ -23,3 +23,15 @@ L'app règle désormais l'horloge à la connexion si elle dérive de plus de 90 
 3. En mode manuel, les deux niveaux correspondent bien à des puissances basse et
    haute.
 4. La grille écrite d'un bloc (128 octets chiffrés) passe en un seul envoi.
+
+## Choix faits sans confirmation (à valider)
+
+- Roue : le glissement peint de la demi-heure la plus proche du point de départ à
+  celle du point d'arrivée ; un simple toucher peint la demi-heure visée.
+- Envoi automatique des réglages après 1 s ; la programmation garde un envoi explicite
+  et est relue après écriture.
+- Aucune commande n'est gardée pour plus tard quand la connexion tombe.
+- « Déconnecter » vaut jusqu'à ce que l'app soit quittée.
+- L'état du poêle est relu toutes les 20 s tant que l'app est ouverte.
+- Siri ouvre l'app (nécessaire pour le Bluetooth) ; l'allumage demande confirmation.
+- La couche CoreBluetooth (reconnexion) n'est pas testable au simulateur.

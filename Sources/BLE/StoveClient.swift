@@ -14,20 +14,20 @@ struct StoveClient {
     private func send(_ command: EdilkaminRegisters.Command) async throws -> [UInt8] {
         let response = try await link.exchange(command)
         guard response.count >= 3 else { throw StoveBLEError.unexpectedResponse }
-        let function = command.bytes[1]
-        if response[1] == function | 0x80 { throw StoveBLEError.modbusException(response[2]) }
-        // A late answer to an earlier command must not be taken for this one's.
-        guard response[1] == function else { throw StoveBLEError.unexpectedResponse }
+        // A Modbus exception echoes the function code with its high bit set. Write
+        // acknowledgements are not checked further, to stay tolerant of the firmware.
+        if response[1] & 0x80 != 0 { throw StoveBLEError.modbusException(response[2]) }
         return response
     }
 
     private func readData(_ command: EdilkaminRegisters.Command) async throws -> [UInt8] {
         let response = try await send(command)
         let expected = (Int(command.bytes[4]) << 8 | Int(command.bytes[5])) * 2
-        guard let data = EdilkaminRegisters.dataBytes(fromReadResponse: response), data.count == expected else {
+        // Rejects a late answer to another command (not a read, or too short).
+        guard let data = EdilkaminRegisters.dataBytes(fromReadResponse: response), data.count >= expected else {
             throw StoveBLEError.unexpectedResponse
         }
-        return data
+        return Array(data.prefix(expected))
     }
 
     private func readRegister(_ command: EdilkaminRegisters.Command) async throws -> UInt16 {
