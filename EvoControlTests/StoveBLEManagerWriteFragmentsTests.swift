@@ -37,4 +37,11 @@ final class StoveBLEManagerWriteFragmentsTests: XCTestCase {
         XCTAssertEqual(StoveBLEManager.writeFragments(for: payload, maxLength: 0), [payload])
         XCTAssertEqual(StoveBLEManager.writeFragments(for: payload, maxLength: -1), [payload])
     }
+
+    func testTheLogKeepsWritesAndScheduleReadsButNotRoutineReads() {
+        XCTAssertTrue(StoveBLEManager.isWorthLogging(EdilkaminRegisters.writeRelaxMode(on: true).bytes))
+        XCTAssertTrue(StoveBLEManager.isWorthLogging(EdilkaminRegisters.readClock.bytes))
+        XCTAssertTrue(StoveBLEManager.isWorthLogging(EdilkaminRegisters.readChronoSchedule(.power).bytes))
+        XCTAssertFalse(StoveBLEManager.isWorthLogging(EdilkaminRegisters.readTargetTemperature.bytes))
+    }
 }

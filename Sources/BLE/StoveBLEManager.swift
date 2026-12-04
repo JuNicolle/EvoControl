@@ -23,7 +23,7 @@ final class StoveBLEManager: NSObject, StoveConnection {
     }
     var onStateChange: ((ConnectionState) -> Void)?
     private(set) var exchangeLog: [String] = []
-    private static let exchangeLogLimit = 20
+    private static let exchangeLogLimit = 40
 
     /// Created on first `connect()`, so that nothing asks for Bluetooth before that.
     private var central: CBCentralManager?
@@ -131,12 +131,22 @@ final class StoveBLEManager: NSObject, StoveConnection {
                     pending.resume(throwing: StoveBLEError.timeout)
                 }
             }
-            logExchange("→ \(Self.hex(command.bytes))\n← \(Self.hex(response))")
+            if Self.isWorthLogging(command.bytes) {
+                logExchange("\(Date().formatted(date: .omitted, time: .standard))\n→ \(Self.hex(command.bytes))\n← \(Self.hex(response))")
+            }
             return response
         } catch {
-            logExchange("→ \(Self.hex(command.bytes))\n✗ \(error.localizedDescription)")
+            logExchange("\(Date().formatted(date: .omitted, time: .standard))\n→ \(Self.hex(command.bytes))\n✗ \(error.localizedDescription)")
             throw error
         }
+    }
+
+    /// The periodic state reads would push everything useful out of the log: keep the
+    /// writes, plus the reads of the clock and of the schedules. Failures are always kept.
+    nonisolated static func isWorthLogging(_ command: [UInt8]) -> Bool {
+        guard command.count >= 4, command[1] == 3 else { return true }
+        let register = UInt16(command[2]) << 8 | UInt16(command[3])
+        return [0x0316, ChronoProgram.temperature.register, ChronoProgram.power.register].contains(register)
     }
 
     private static func hex(_ bytes: [UInt8]) -> String {
