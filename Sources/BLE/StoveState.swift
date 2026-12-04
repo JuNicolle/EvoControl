@@ -1,7 +1,7 @@
 import Foundation
 
-/// A snapshot of everything `StoveBLEManager.readState()` fetches in one pass.
-struct StoveState {
+/// A snapshot of everything `StoveClient.readState()` fetches in one pass.
+struct StoveState: Equatable, Sendable, Codable {
     var isOn: Bool
     var ambient: Double
     var target: Double
