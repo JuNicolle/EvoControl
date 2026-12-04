@@ -64,6 +64,10 @@ final class StoveBLEManager: NSObject {
     private var writeChar: CBCharacteristic?
     private var notifyChar: CBCharacteristic?
     private var pendingContinuation: CheckedContinuation<[UInt8], Error>?
+    /// Identifies the request `pendingContinuation` belongs to, so that an older
+    /// request's timeout can't fail a newer one.
+    private var requestID = 0
+    private let queue = AsyncSerialQueue()
     private var connectContinuation: CheckedContinuation<Void, Error>?
 
     private static func hex(_ bytes: [UInt8]) -> String {
@@ -100,12 +104,19 @@ final class StoveBLEManager: NSObject {
     /// Throws `.modbusException` if the stove understood but rejected the command.
     @discardableResult
     private func send(_ command: EdilkaminRegisters.Command) async throws -> [UInt8] {
+        // One exchange at a time: the stove answers on a single notify characteristic.
+        try await queue.run { try await self.exchange(command) }
+    }
+
+    private func exchange(_ command: EdilkaminRegisters.Command) async throws -> [UInt8] {
         guard state == .ready, let peripheral, let writeChar else { throw StoveBLEError.notConnected }
         let payload = try EdilkaminFrame.encryptedCommand(command.bytes)
         let response: [UInt8]
         do {
             response = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[UInt8], Error>) in
                 self.pendingContinuation = continuation
+                self.requestID += 1
+                let id = self.requestID
                 // The official app writes with WRITE_TYPE_NO_RESPONSE (Android), not
                 // "write with response" — the characteristic rejects the latter with
                 // ATT error "Write Not Permitted".
@@ -114,7 +125,7 @@ final class StoveBLEManager: NSObject {
                 }
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(10))
-                    guard let pending = self.pendingContinuation else { return }
+                    guard id == self.requestID, let pending = self.pendingContinuation else { return }
                     self.pendingContinuation = nil
                     pending.resume(throwing: StoveBLEError.timeout)
                 }
@@ -235,7 +246,7 @@ final class StoveBLEManager: NSObject {
             ambient: Double(ambient) / 10,
             target: Double(target) / 10,
             powerLevel: Int(power & 0x00FF),
-            automaticMode: automatic != 0x0001,
+            automaticMode: EdilkaminRegisters.isAutomaticMode(registerValue: automatic),
             relaxMode: relax != 0,
             fan1Speed: Int(power >> 8),
             fan2Speed: fan2,
@@ -259,7 +270,7 @@ final class StoveBLEManager: NSObject {
     }
 
     /// A manual power level write is documented as only taking effect when the stove's
-    /// own "Automatic" mode is off (register 0x0523 == 0x0001 confirms it's off). If
+    /// own "Automatic" mode is off (register 0x0523 high byte 0 confirms it's off). If
     /// it isn't, the stove likely keeps managing power itself regardless of this write —
     /// switch the stove to manual mode on its own panel/display first.
     func setPowerLevel(_ level: Int) async throws {
@@ -288,7 +299,7 @@ final class StoveBLEManager: NSObject {
 
     private func requireManualMode() async throws {
         let automatic = try await readRegister(EdilkaminRegisters.readAutomaticMode)
-        guard automatic == 0x0001 else {
+        guard !EdilkaminRegisters.isAutomaticMode(registerValue: automatic) else {
             throw StoveBLEError.writeFailed(
                 "le poêle est en mode automatique : passez-le en mode manuel sur son propre écran avant de régler la puissance ou les ventilateurs."
             )
@@ -301,8 +312,7 @@ final class StoveBLEManager: NSObject {
         }
     }
 
-    /// Switches the stove between automatic and manual power management. The
-    /// "automatic" direction is a best-effort guess — see `EdilkaminRegisters.writeAutomaticMode`.
+    /// Switches the stove between automatic and manual power management.
     func setAutomaticMode(on: Bool) async throws {
         try await send(EdilkaminRegisters.writeAutomaticMode(on: on))
     }
@@ -316,7 +326,7 @@ final class StoveBLEManager: NSObject {
     /// Switches the Chrono (weekly schedule) feature on or off.
     func setChronoOn(_ on: Bool) async throws {
         let current = try await readRegister(EdilkaminRegisters.readChronoOnOff)
-        try await send(EdilkaminRegisters.writeChronoOnOff(preservingOtherBitsAs: current, on: on))
+        try await send(EdilkaminRegisters.writeChronoOnOff(preservingHighByteOf: current, on: on))
     }
 
     /// Sets the Chrono "Économie" preset temperature.
@@ -329,21 +339,24 @@ final class StoveBLEManager: NSObject {
         try await send(EdilkaminRegisters.writeChronoComfortPreset(celsius: celsius))
     }
 
-    /// Reads the full Chrono weekly schedule grid — see
-    /// `EdilkaminRegisters.chronoScheduleRegister` for the unconfirmed choice between
-    /// the two stored programs, and `ChronoSchedule.decoded(fromPayload:)` for the
-    /// (unverified) byte layout.
-    func readChronoSchedule() async throws -> ChronoSchedule {
-        let data = try await readDataBytes(EdilkaminRegisters.readChronoSchedule)
+    /// Reads one program's weekly grid.
+    func readChronoSchedule(_ program: ChronoProgram) async throws -> ChronoSchedule {
+        let data = try await readDataBytes(EdilkaminRegisters.readChronoSchedule(program))
         guard data.count == ChronoSchedule.payloadByteCount else { throw StoveBLEError.unexpectedResponse }
         return ChronoSchedule.decoded(fromPayload: data)
     }
 
-    /// Writes the full Chrono weekly schedule grid — see `readChronoSchedule` for the
-    /// program A/B caveat, and `ChronoSchedule.encoded()` for the (unverified) byte
-    /// layout.
-    func setChronoSchedule(_ schedule: ChronoSchedule) async throws {
-        try await send(EdilkaminRegisters.writeChronoSchedule(payload: schedule.encoded()))
+    /// Writes one program's weekly grid.
+    func setChronoSchedule(_ schedule: ChronoSchedule, program: ChronoProgram) async throws {
+        try await send(EdilkaminRegisters.writeChronoSchedule(program, payload: schedule.encoded()))
+    }
+
+    /// Sets the stove's clock to the phone's time when it has drifted.
+    func syncClockIfNeeded(now: Date = Date()) async throws {
+        let data = try await readDataBytes(EdilkaminRegisters.readClock)
+        guard let clock = StoveClock(bytes: data) else { throw StoveBLEError.unexpectedResponse }
+        guard clock.needsSync(now: now) else { return }
+        try await send(EdilkaminRegisters.writeClock(StoveClock(date: Date())))
     }
 
     /// Acknowledges the current alarm, following the documented preconditions: the stove

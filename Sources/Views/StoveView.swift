@@ -43,7 +43,7 @@ struct StoveView: View {
                 } else {
                     ConnectionScreen(
                         state: ble.state,
-                        onConnect: { run { try await ble.connect(); try await refresh() } },
+                        onConnect: { run { try await ble.connect(); try await ble.syncClockIfNeeded(); try await refresh() } },
                         onPreview: isSimulator ? { enterDemoMode() } : nil
                     )
                 }
@@ -62,7 +62,9 @@ struct StoveView: View {
             }
             .preferredColorScheme(.dark)
             .sheet(isPresented: $showSchedule) {
-                ChronoScheduleView(ble: ble, isDemoMode: demoMode)
+                ChronoScheduleView(
+                    ble: ble, isDemoMode: demoMode, program: ChronoProgram(automaticMode: automaticMode)
+                )
             }
         }
     }

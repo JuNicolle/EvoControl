@@ -8,6 +8,7 @@ import SwiftUI
 struct ChronoScheduleView: View {
     let ble: StoveBLEManager
     let isDemoMode: Bool
+    let program: ChronoProgram
 
     @Environment(\.dismiss) private var dismiss
 
@@ -171,7 +172,7 @@ struct ChronoScheduleView: View {
         defer { isLoading = false }
         guard !isDemoMode else { return }
         do {
-            schedule = try await ble.readChronoSchedule()
+            schedule = try await ble.readChronoSchedule(program)
         } catch {
             self.error = error.localizedDescription
         }
@@ -185,7 +186,7 @@ struct ChronoScheduleView: View {
             defer { isBusy = false }
             guard !isDemoMode else { didSend = true; return }
             do {
-                try await ble.setChronoSchedule(schedule)
+                try await ble.setChronoSchedule(schedule, program: program)
                 didSend = true
                 error = nil
             } catch {

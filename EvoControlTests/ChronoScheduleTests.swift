@@ -61,11 +61,43 @@ final class ChronoScheduleTests: XCTestCase {
         assertRoundTrip(schedule)
     }
 
-    func testDecodingUnidentifiedRawValueDefaultsToOff() {
-        XCTAssertEqual(ChronoSlot(rawBits: 3), .off)
+    func testSlotValuesMatchTheOfficialApp() {
         XCTAssertEqual(ChronoSlot(rawBits: 0), .off)
-        XCTAssertEqual(ChronoSlot(rawBits: 1), .comfort)
-        XCTAssertEqual(ChronoSlot(rawBits: 2), .economy)
+        XCTAssertEqual(ChronoSlot(rawBits: 1), .economy)
+        XCTAssertEqual(ChronoSlot(rawBits: 2), .comfort)
+        XCTAssertEqual(ChronoSlot(rawBits: 3), .off)
+    }
+
+    // Reference vectors produced by replaying the official app's encoding algorithm.
+
+    func testMondayEightOClockLandsInTheSixthByte() {
+        var schedule = ChronoSchedule()
+        schedule[.monday, slot: 16] = .comfort
+        var expected = [UInt8](repeating: 0, count: 84)
+        expected[5] = 0x02
+        XCTAssertEqual(schedule.encoded(), expected)
+    }
+
+    func testRepeatingPatternMatchesReferenceBytes() {
+        var schedule = ChronoSchedule()
+        for day in ChronoDay.allCases {
+            schedule.setSlots((0..<48).map { ChronoSlot(rawValue: $0 % 3)! }, for: day)
+        }
+        XCTAssertEqual(
+            Array(schedule.encoded().prefix(12)),
+            [73, 36, 36, 146, 146, 73, 73, 36, 36, 146, 146, 73]
+        )
+    }
+
+    func testCopyReplacesOnlyTheTargetDays() {
+        var schedule = ChronoSchedule()
+        schedule[.monday, slot: 12] = .comfort
+        schedule[.sunday, slot: 0] = .economy
+        schedule.copy(.monday, to: [.tuesday, .friday])
+        XCTAssertEqual(schedule.slots(for: .tuesday), schedule.slots(for: .monday))
+        XCTAssertEqual(schedule.slots(for: .friday), schedule.slots(for: .monday))
+        XCTAssertEqual(schedule[.wednesday, slot: 12], .off)
+        XCTAssertEqual(schedule[.sunday, slot: 0], .economy)
     }
 
     private func assertRoundTrip(_ schedule: ChronoSchedule, file: StaticString = #filePath, line: UInt = #line) {

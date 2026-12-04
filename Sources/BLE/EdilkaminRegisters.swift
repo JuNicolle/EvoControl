@@ -54,7 +54,7 @@ enum EdilkaminRegisters {
     /// level (1–5). Confirmed on a real stove: writing 0x0003 read back as 0x0603 (fan
     /// byte unrelated to what we sent, power byte exactly as written).
     static let readPowerLevel = read(0x0529)
-    static let readAutomaticMode = read(0x0523)  // 0x0001 = automatic mode confirmed off (manual)
+    static let readAutomaticMode = read(0x0523)  // bit 0 of the high byte = automatic mode
     /// Operating/status code. Alarm-reset is only accepted while this reads 7 ("alarm").
     static let readOperatingState = read(0x02E5)
     /// High byte = current alarm code (0 = none), once `readOperatingState` reports 7.
@@ -72,26 +72,19 @@ enum EdilkaminRegisters {
     /// blocked while this is active.
     static let readRelaxMode = read(0x052B)
     /// Chrono (weekly schedule) on/off, bit 0 — by analogy with `readOnOffRegister`.
-    /// The rest of the register is understood to select which of the two stored
-    /// programs (0x04CE/0x04F8) is active; this task only reads/preserves it, it
-    /// doesn't interpret or change it. Unverified on a real stove.
+    /// The high byte is sent back unchanged when switching it.
     static let readChronoOnOff = read(0x0522)
     /// Chrono "Économie" preset temperature.
     static let readChronoEconomyPreset = read(0x04CC)
     /// Chrono "Confort" preset temperature.
     static let readChronoComfortPreset = read(0x04CD)
-    /// Chrono weekly schedule grid, program A — 42 registers (84 bytes), see
-    /// `ChronoSchedule`. The decompiled app picks between this register and program B
-    /// (`chronoScheduleProgramBRegister`, `0x04F8`) based on a boolean ("isAuto") whose
-    /// exact meaning isn't confirmed (two independent programs? auto-temperature vs.
-    /// auto-power?) — see plan.md. This codebase always reads/writes program A as the
-    /// active one, unverified against a real stove.
-    static let chronoScheduleRegister: UInt16 = 0x04CE
-    /// The other stored program slot — not read or written by this codebase, kept
-    /// here for reference (see `chronoScheduleRegister`'s doc comment).
-    static let chronoScheduleProgramBRegister: UInt16 = 0x04F8
-    static let chronoScheduleRegisterCount: UInt16 = 42
-    static let readChronoSchedule = read(chronoScheduleRegister, count: chronoScheduleRegisterCount)
+    /// Real-time clock, 4 registers — see `StoveClock`.
+    static let readClock = read(0x0316, count: 4)
+
+    /// Weekly schedule grid of one program, 42 registers — see `ChronoSchedule`.
+    static func readChronoSchedule(_ program: ChronoProgram) -> Command {
+        read(program.register, count: ChronoSchedule.registerCount)
+    }
 
     enum FanConfiguration {
         case none, fan1Only, fan1And2, fan1And2And3, fan2And3Only, unknown
@@ -167,12 +160,10 @@ enum EdilkaminRegisters {
         write(0x052B, value: on ? 0x0101 : 0x0000)
     }
 
-    /// Switches between automatic (the stove manages its own power) and manual mode.
-    /// Only the "confirmed manual" value (0x0001) has been seen on a real stove; the
-    /// "automatic" value (0x0000) is this codebase's best guess from the register's
-    /// name and is unverified — check the stove's own display after using this.
+    /// Switches between automatic (the stove manages its own power) and manual mode:
+    /// the high byte carries the flag, the low byte is always 1, as in the official app.
     static func writeAutomaticMode(on: Bool) -> Command {
-        write(0x0523, value: on ? 0x0000 : 0x0001)
+        write(0x0523, value: on ? 0x0101 : 0x0001)
     }
 
     /// Acknowledges the current alarm: read-modify-write of the shared command register,
@@ -182,12 +173,10 @@ enum EdilkaminRegisters {
         write(0x031C, value: currentValue | 0x0002)
     }
 
-    /// Switches the Chrono (weekly schedule) feature on or off: read-modify-write like
-    /// `writeOnOffRegister`/`writeAlarmReset`, flipping only bit 0 and preserving every
-    /// other bit (the active-program selection — see `readChronoOnOff`) as read.
-    static func writeChronoOnOff(preservingOtherBitsAs currentValue: UInt16, on: Bool) -> Command {
-        let newValue = on ? (currentValue | 0x0001) : (currentValue & ~0x0001)
-        return write(0x0522, value: newValue)
+    /// Switches the weekly schedule on or off. As in the official app, the high byte
+    /// read from 0x0522 is sent back unchanged and the low byte is 1 or 0.
+    static func writeChronoOnOff(preservingHighByteOf currentValue: UInt16, on: Bool) -> Command {
+        write(0x0522, value: (currentValue & 0xFF00) | (on ? 1 : 0))
     }
 
     /// Chrono preset temperatures, 0.5 °C steps, range 5–35 °C: same tenths-of-a-degree
@@ -208,12 +197,15 @@ enum EdilkaminRegisters {
         return write(0x04CD, value: UInt16((clamped * 10).rounded()))
     }
 
-    /// Writes the full Chrono weekly schedule grid (program A, see
-    /// `chronoScheduleRegister`) with function 0x10, as produced by
-    /// `ChronoSchedule.encoded()`. `payload` must be exactly
-    /// `ChronoSchedule.payloadByteCount` (84) bytes.
-    static func writeChronoSchedule(payload: [UInt8]) -> Command {
-        Command(writingMultipleRegisters: chronoScheduleRegister, payload: payload)
+    /// Writes a program's whole weekly grid with function 0x10, as produced by
+    /// `ChronoSchedule.encoded()` (84 bytes).
+    static func writeChronoSchedule(_ program: ChronoProgram, payload: [UInt8]) -> Command {
+        Command(writingMultipleRegisters: program.register, payload: payload)
+    }
+
+    /// Sets the stove's real-time clock.
+    static func writeClock(_ clock: StoveClock) -> Command {
+        Command(writingMultipleRegisters: 0x0316, payload: clock.writePayload)
     }
 
     // MARK: - Response parsing
@@ -231,5 +223,12 @@ enum EdilkaminRegisters {
     static func firstRegisterValue(fromReadResponse response: [UInt8]) -> UInt16? {
         guard let data = dataBytes(fromReadResponse: response), data.count >= 2 else { return nil }
         return (UInt16(data[0]) << 8) | UInt16(data[1])
+    }
+}
+
+extension EdilkaminRegisters {
+    /// Whether register 0x0523 reports automatic mode.
+    static func isAutomaticMode(registerValue: UInt16) -> Bool {
+        registerValue & 0x0100 != 0
     }
 }
