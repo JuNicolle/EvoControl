@@ -1,124 +1,111 @@
 import Foundation
 
-/// A day of the week, as indexed in the Chrono weekly schedule grid.
-///
-/// The order of the 7 days within the raw 336-slot grid read from/written to the
-/// stove (`EdilkaminRegisters.chronoScheduleRegister`) has not been confirmed against
-/// a real stove — the decompiled official app source doesn't make it explicit. This
-/// codebase assumes Monday is day 0 (`CaseIterable`'s declaration order below).
-/// Verify by writing a single known slot (e.g. Monday 08:00–08:30) and comparing with
-/// the stove's own Chrono screen — see plan.md and the PR description.
-enum ChronoDay: Int, CaseIterable, Sendable {
+/// A day of the week, in the order of the stove's weekly grid: Monday is day 0
+/// (confirmed from the official app, whose day buttons index the grid that way).
+enum ChronoDay: Int, CaseIterable, Sendable, Codable {
     case monday, tuesday, wednesday, thursday, friday, saturday, sunday
 }
 
-/// The state of a single 30-minute Chrono slot.
-///
-/// Each slot is packed on 2 bits in the raw grid, so it has 4 possible raw values.
-/// Only 3 are confirmed semantically, by reading the decompiled official app's UI
-/// code (off/comfort/economy); the 4th (raw value 3) has never been observed there
-/// and is mapped to `.off` as a safe default — unconfirmed, see plan.md.
-enum ChronoSlot: Int, Sendable {
+/// The state of one 30-minute slot, packed on 2 bits. Values taken from the official
+/// app: 0 = off, 1 = the low setting, 2 = the high setting. In automatic mode the two
+/// settings are the Économie/Confort temperatures; in manual mode they are power
+/// levels P1/P5 (see `ChronoProgram`).
+enum ChronoSlot: Int, Sendable, Codable {
     case off = 0
-    case comfort = 1
-    case economy = 2
+    case economy = 1
+    case comfort = 2
 
     init(rawBits: UInt8) {
-        switch rawBits & 0b11 {
-        case 1: self = .comfort
-        case 2: self = .economy
-        default: self = .off  // covers raw 0, and the unidentified raw 3
+        self = ChronoSlot(rawValue: Int(rawBits & 0b11)) ?? .off  // 3 is never written by the official app
+    }
+}
+
+/// The stove stores two independent weekly programs and follows the one matching its
+/// current mode.
+enum ChronoProgram: Sendable, Codable {
+    /// Used while the stove is in automatic mode: slots pick a preset temperature.
+    case temperature
+    /// Used while the stove is in manual mode: slots pick a power level.
+    case power
+
+    init(automaticMode: Bool) { self = automaticMode ? .temperature : .power }
+
+    var register: UInt16 {
+        switch self {
+        case .temperature: 0x04CE
+        case .power: 0x04F8
         }
     }
 }
 
-/// The full weekly Chrono schedule: 7 days × 48 half-hour slots (00:00–23:30), as
-/// read from or written to the stove's schedule grid register — see
-/// `EdilkaminRegisters.chronoScheduleRegister`.
-struct ChronoSchedule: Equatable, Sendable {
+/// The full weekly schedule: 7 days × 48 half-hour slots (00:00–23:30).
+struct ChronoSchedule: Equatable, Sendable, Codable {
     static let slotsPerDay = 48
-    static let totalSlots = ChronoDay.allCases.count * slotsPerDay
+    static let totalSlots = 7 * slotsPerDay
+    static let slotsPerRegister = 8
+    static let registerCount: UInt16 = 42
     /// 2 bits per slot, 4 slots per byte.
     static let payloadByteCount = totalSlots / 4
 
-    private var slotsByDay: [ChronoDay: [ChronoSlot]]
+    /// All slots, Monday 00:00 first.
+    private var slots: [ChronoSlot] = Array(repeating: .off, count: totalSlots)
 
-    init() {
-        slotsByDay = Dictionary(
-            uniqueKeysWithValues: ChronoDay.allCases.map { ($0, Array(repeating: .off, count: Self.slotsPerDay)) }
-        )
-    }
+    init() {}
 
     subscript(day: ChronoDay, slot slotIndex: Int) -> ChronoSlot {
-        get { slotsByDay[day]?[slotIndex] ?? .off }
-        set {
-            var daySlots = slotsByDay[day] ?? Array(repeating: .off, count: Self.slotsPerDay)
-            daySlots[slotIndex] = newValue
-            slotsByDay[day] = daySlots
-        }
+        get { slots[index(day, slotIndex)] }
+        set { slots[index(day, slotIndex)] = newValue }
     }
 
     func slots(for day: ChronoDay) -> [ChronoSlot] {
-        slotsByDay[day] ?? Array(repeating: .off, count: Self.slotsPerDay)
+        let start = index(day, 0)
+        return Array(slots[start..<(start + Self.slotsPerDay)])
     }
 
-    mutating func setSlots(_ slots: [ChronoSlot], for day: ChronoDay) {
-        precondition(slots.count == Self.slotsPerDay)
-        slotsByDay[day] = slots
+    mutating func setSlots(_ daySlots: [ChronoSlot], for day: ChronoDay) {
+        precondition(daySlots.count == Self.slotsPerDay)
+        let start = index(day, 0)
+        slots.replaceSubrange(start..<(start + Self.slotsPerDay), with: daySlots)
     }
 
-    /// Encodes this schedule into the 84-byte payload expected by
-    /// `EdilkaminRegisters.writeChronoSchedule`.
-    ///
-    /// Reconstructed from the decompiled official app (`ChronoViewModel.kt`'s read
-    /// path), not yet verified against a real stove — see plan.md. On read, the app
-    /// walks the 84 bytes in order and decodes each byte into 4 slots (2 bits each,
-    /// least-significant pair first), then — once all 336 slots have been collected
-    /// in that byte order — reverses the whole 336-slot list to get the day/time
-    /// ordered schedule. Writing does the exact opposite: flatten the day/time ordered
-    /// schedule, reverse it, then re-pack it 4 slots per byte in the same order.
+    /// Replaces each target day with `source`'s slots.
+    mutating func copy(_ source: ChronoDay, to targets: Set<ChronoDay>) {
+        let daySlots = slots(for: source)
+        for target in targets { setSlots(daySlots, for: target) }
+    }
+
+    /// The 84 bytes of the stove's 42 registers: register `k` holds slots `8k ..< 8k+8`,
+    /// slot `8k+j` in bits `2j...2j+1` of the 16-bit value, sent high byte first.
     func encoded() -> [UInt8] {
-        var ordered: [ChronoSlot] = []
-        ordered.reserveCapacity(Self.totalSlots)
-        for day in ChronoDay.allCases {
-            ordered.append(contentsOf: slots(for: day))
-        }
-        let rawOrder = Array(ordered.reversed())
         var bytes: [UInt8] = []
         bytes.reserveCapacity(Self.payloadByteCount)
-        for groupStart in stride(from: 0, to: rawOrder.count, by: 4) {
-            bytes.append(Self.packByte(rawOrder[groupStart..<(groupStart + 4)]))
+        for start in stride(from: 0, to: Self.totalSlots, by: Self.slotsPerRegister) {
+            var register: UInt16 = 0
+            for offset in 0..<Self.slotsPerRegister {
+                register |= UInt16(slots[start + offset].rawValue) << (offset * 2)
+            }
+            bytes.append(UInt8(register >> 8))
+            bytes.append(UInt8(register & 0xFF))
         }
         return bytes
     }
 
-    /// Decodes an 84-byte payload read from the stove into a schedule — see
-    /// `encoded()` for the (unverified) byte layout this inverts.
+    /// Inverse of `encoded()`.
     static func decoded(fromPayload bytes: [UInt8]) -> ChronoSchedule {
         precondition(bytes.count == payloadByteCount)
-        var rawOrder: [ChronoSlot] = []
-        rawOrder.reserveCapacity(totalSlots)
-        for byte in bytes {
-            rawOrder.append(contentsOf: unpackByte(byte))
-        }
-        let ordered = Array(rawOrder.reversed())
         var schedule = ChronoSchedule()
-        for (dayIndex, day) in ChronoDay.allCases.enumerated() {
-            let start = dayIndex * slotsPerDay
-            schedule.setSlots(Array(ordered[start..<(start + slotsPerDay)]), for: day)
+        for registerIndex in 0..<Int(registerCount) {
+            let register = UInt16(bytes[2 * registerIndex]) << 8 | UInt16(bytes[2 * registerIndex + 1])
+            for offset in 0..<slotsPerRegister {
+                schedule.slots[registerIndex * slotsPerRegister + offset] =
+                    ChronoSlot(rawBits: UInt8((register >> (offset * 2)) & 0b11))
+            }
         }
         return schedule
     }
 
-    private static func packByte(_ slots: ArraySlice<ChronoSlot>) -> UInt8 {
-        var byte: UInt8 = 0
-        for (offset, slot) in slots.enumerated() {
-            byte |= UInt8(slot.rawValue) << (offset * 2)
-        }
-        return byte
-    }
-
-    private static func unpackByte(_ byte: UInt8) -> [ChronoSlot] {
-        (0..<4).map { ChronoSlot(rawBits: (byte >> ($0 * 2)) & 0b11) }
+    private func index(_ day: ChronoDay, _ slot: Int) -> Int {
+        precondition((0..<Self.slotsPerDay).contains(slot))
+        return day.rawValue * Self.slotsPerDay + slot
     }
 }

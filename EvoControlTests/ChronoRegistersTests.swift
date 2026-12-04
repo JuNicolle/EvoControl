@@ -24,18 +24,18 @@ final class ChronoRegistersTests: XCTestCase {
         )
     }
 
-    func testWriteChronoOnOffSetsBit0WithoutTouchingOtherBits() {
-        let command = EdilkaminRegisters.writeChronoOnOff(preservingOtherBitsAs: 0x0004, on: true)
-        XCTAssertEqual(command.bytes, [1, 6, 0x05, 0x22, 0x00, 0x05])
+    func testWriteChronoOnOffKeepsHighByteAndSetsLowByte() {
+        let command = EdilkaminRegisters.writeChronoOnOff(preservingHighByteOf: 0x0200, on: true)
+        XCTAssertEqual(command.bytes, [1, 6, 0x05, 0x22, 0x02, 0x01])
     }
 
-    func testWriteChronoOnOffClearsBit0WithoutTouchingOtherBits() {
-        let command = EdilkaminRegisters.writeChronoOnOff(preservingOtherBitsAs: 0x0005, on: false)
-        XCTAssertEqual(command.bytes, [1, 6, 0x05, 0x22, 0x00, 0x04])
+    func testWriteChronoOnOffClearsLowByte() {
+        let command = EdilkaminRegisters.writeChronoOnOff(preservingHighByteOf: 0x0201, on: false)
+        XCTAssertEqual(command.bytes, [1, 6, 0x05, 0x22, 0x02, 0x00])
     }
 
     func testWriteChronoOnOffPreservesHighBitsUntouched() {
-        let command = EdilkaminRegisters.writeChronoOnOff(preservingOtherBitsAs: 0xFF00, on: true)
+        let command = EdilkaminRegisters.writeChronoOnOff(preservingHighByteOf: 0xFF00, on: true)
         XCTAssertEqual(command.bytes, [1, 6, 0x05, 0x22, 0xFF, 0x01])
     }
 
@@ -74,27 +74,41 @@ final class ChronoRegistersTests: XCTestCase {
         XCTAssertEqual(command.bytes, [1, 6, 0x04, 0xCD, 0x01, 0x5E])  // 35.0 °C -> 350
     }
 
-    func testReadChronoScheduleTargetsRegister0x04CEFor42Registers() {
+    func testAutomaticModeProgramLivesAt0x04CE() {
         XCTAssertEqual(
-            EdilkaminRegisters.readChronoSchedule.bytes,
+            EdilkaminRegisters.readChronoSchedule(ChronoProgram(automaticMode: true)).bytes,
             [1, 3, 0x04, 0xCE, 0x00, 42]
         )
     }
 
-    func testWriteChronoScheduleUsesFunction0x10WithRegisterCountAndByteCount() {
-        let payload = [UInt8](repeating: 0, count: 84)
-        let command = EdilkaminRegisters.writeChronoSchedule(payload: payload)
+    func testManualModeProgramLivesAt0x04F8() {
         XCTAssertEqual(
-            Array(command.bytes.prefix(7)),
-            [1, 0x10, 0x04, 0xCE, 0x00, 42, 84]
+            EdilkaminRegisters.readChronoSchedule(ChronoProgram(automaticMode: false)).bytes,
+            [1, 3, 0x04, 0xF8, 0x00, 42]
         )
-        XCTAssertEqual(command.bytes.count, 7 + 84)
-        XCTAssertEqual(Array(command.bytes.suffix(84)), payload)
     }
 
-    func testWriteChronoScheduleCarriesThePayloadBytesVerbatim() {
-        let payload = (0..<84).map { UInt8($0 % 256) }
-        let command = EdilkaminRegisters.writeChronoSchedule(payload: payload)
-        XCTAssertEqual(Array(command.bytes.suffix(84)), payload)
+    func testWriteChronoScheduleUsesFunction0x10WithRegisterCountAndByteCount() {
+        let payload = (0..<84).map { UInt8($0) }
+        let command = EdilkaminRegisters.writeChronoSchedule(.power, payload: payload)
+        XCTAssertEqual(Array(command.bytes.prefix(7)), [1, 0x10, 0x04, 0xF8, 0x00, 42, 84])
+        XCTAssertEqual(Array(command.bytes.dropFirst(7)), payload)
+    }
+
+    func testAutomaticModeFlagIsTheHighByte() {
+        XCTAssertEqual(EdilkaminRegisters.writeAutomaticMode(on: true).bytes, [1, 6, 0x05, 0x23, 0x01, 0x01])
+        XCTAssertEqual(EdilkaminRegisters.writeAutomaticMode(on: false).bytes, [1, 6, 0x05, 0x23, 0x00, 0x01])
+        XCTAssertTrue(EdilkaminRegisters.isAutomaticMode(registerValue: 0x0101))
+        XCTAssertFalse(EdilkaminRegisters.isAutomaticMode(registerValue: 0x0001))
+        XCTAssertFalse(EdilkaminRegisters.isAutomaticMode(registerValue: 0x0000))
+    }
+
+    func testClockReadAndWriteTargetRegister0x0316() {
+        XCTAssertEqual(EdilkaminRegisters.readClock.bytes, [1, 3, 0x03, 0x16, 0x00, 4])
+        let clock = StoveClock(year: 2026, month: 12, day: 4, hour: 23, minute: 5, second: 9, weekday: 5)
+        XCTAssertEqual(
+            EdilkaminRegisters.writeClock(clock).bytes,
+            [1, 0x10, 0x03, 0x16, 0x00, 5, 10, 12, 4, 0x07, 0xEA, 5, 23, 5, 9, 1, 0]
+        )
     }
 }
