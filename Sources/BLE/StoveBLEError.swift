@@ -1,12 +1,14 @@
 import Foundation
 
-enum StoveBLEError: LocalizedError, Equatable {
+enum StoveBLEError: LocalizedError, CustomLocalizedStringResourceConvertible, Equatable {
     case notConnected
     case timeout
     case unexpectedResponse
     case rejected(String)
     /// The stove understood the command but refused it; the value is the exception code.
     case modbusException(UInt8)
+
+    var localizedStringResource: LocalizedStringResource { "\(errorDescription ?? "")" }
 
     var errorDescription: String? {
         switch self {

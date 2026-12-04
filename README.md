@@ -10,9 +10,9 @@
 
 <p align="center">
   <img src="docs/screenshots/connection.png" width="220" alt="Connection screen" />
-  <img src="docs/screenshots/dashboard-on.png" width="220" alt="Dashboard, stove on" />
-  <img src="docs/screenshots/dashboard-off.png" width="220" alt="Dashboard, stove off" />
-  <img src="docs/screenshots/dashboard-controls.png" width="220" alt="Controls, scrolled" />
+  <img src="docs/screenshots/home.png" width="220" alt="Dashboard, stove on" />
+  <img src="docs/screenshots/home-light.png" width="220" alt="Home, light theme" />
+  <img src="docs/screenshots/schedule.png" width="220" alt="Weekly schedule wheel" />
 </p>
 
 ## Why this exists
@@ -42,20 +42,19 @@ Your stove needs to actually support local Bluetooth control (it advertises itse
 
 ## Features
 
-- Turn the stove on/off
-- Read ambient temperature, target temperature, power level, fan 1/2/3 speed (when
-  present), operating state
-- Set the target temperature (5–35 °C, 0.5 °C steps)
-- Set the manual power level and fan speeds (requires manual mode)
-- Switch between automatic and manual power management
-- "Relax" (quiet/night) mode
-- Pellet reserve indicator
-- Alarm code display and acknowledgment (with the same preconditions the stove itself
-  enforces: it has to actually be in an alarm state, and powered off)
-- A Bluetooth exchange log for troubleshooting, right in the app
+- Connects automatically when the app opens, and releases the stove when you leave it
+- Turn the stove on/off, set the target temperature (5–35 °C) by dragging the dial
+- Automatic/manual mode, power and fan levels, "Relax" (quiet) mode — applied as soon
+  as you stop touching the control
+- Weekly schedule painted on a 24 h wheel, copy a day to others; the stove's clock is
+  set from the phone when wrong
+- Siri and Shortcuts: switch on (always asks for confirmation) and off
+- Pellet reserve indicator, alarm display and acknowledgment
+- Haptics, light and dark themes, shareable Bluetooth log
 
-Fan 2/3 controls only appear if your stove actually reports having them — detected
-automatically, not assumed.
+Fan 2/3 controls only appear if your stove actually reports having them. Scheduling
+formats are described in
+[`specs/2026-11-programmation-horaire/correctif-2026-12.md`](specs/2026-11-programmation-horaire/correctif-2026-12.md).
 
 ## How it works
 
@@ -84,11 +83,10 @@ best-effort (clearly marked as such).
 - The stove appears to accept only one Bluetooth connection at a time — you can't use
   EvoControl and the official app (or a Home Assistant/Homebridge bridge) at the same
   moment.
-- A few write commands (switching *into* automatic mode, in particular) are the best
-  reading of the public documentation rather than something personally confirmed on
-  hardware. The app's diagnostic log makes it easy to check what actually happened.
-- No scheduling ("Chrono"), no eco/comfort temperature presets, no pellet auger
-  priming, no multi-user/family features — the app only covers what's listed above.
+- The schedule, the clock and the automatic-mode commands follow the official app's
+  formats but have not been confirmed on a real stove yet. The diagnostic log makes it
+  easy to check what actually happened.
+- No pellet auger priming, no Easy Timer, no multi-user features.
 
 ## Getting started
 
@@ -105,8 +103,8 @@ required for anything beyond looking at the UI — copy
 own `DEVELOPMENT_TEAM`, then `xcodegen generate`. Picking a team from Xcode's Signing
 & Capabilities panel instead works too, but it may write the team ID straight into
 the committed `.xcodeproj` — run `git status` afterwards and avoid committing that if
-so. On first launch, grant the Bluetooth permission, stay near the stove, and tap
-"Se connecter au poêle".
+so. On first launch, grant the Bluetooth permission and stay near the stove: the app
+connects by itself.
 
 ## Disclaimer
 

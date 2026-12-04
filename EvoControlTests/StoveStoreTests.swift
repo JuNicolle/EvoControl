@@ -214,6 +214,26 @@ final class StoveStoreTests: XCTestCase {
         XCTAssertEqual(stove.registers[0x031C], 0x0002)
     }
 
+    func testShortcutConnectsThenSwitchesThePower() async throws {
+        store.disconnectByUser()
+        let changed = try await store.setPowerFromShortcut(on: false)
+        XCTAssertTrue(changed)
+        XCTAssertEqual(stove.registers[0x031C], 0)
+        let again = try await store.setPowerFromShortcut(on: false)
+        XCTAssertFalse(again)
+    }
+
+    func testShortcutReportsAFailedCommand() async throws {
+        await connect()
+        stove.nextError = .timeout
+        do {
+            _ = try await store.setPowerFromShortcut(on: false)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, StoveBLEError.timeout.localizedDescription)
+        }
+    }
+
     func testPreviewUsesASimulatedStoveAndLeavesTheRealOneAlone() async {
         store.startPreview()
         await store.connectionTask?.value
@@ -230,16 +250,19 @@ final class StoveStoreTests: XCTestCase {
             init(_ response: [UInt8]) { self.response = response }
             func exchange(_ command: EdilkaminRegisters.Command) async throws -> [UInt8] { response }
         }
-        for (response, expected) in [
-            ([1, 0x86, 2] as [UInt8], StoveBLEError.modbusException(2)),
-            ([1, 3, 2, 0, 0], .unexpectedResponse),
-        ] {
+        func error(from response: [UInt8], _ operation: (StoveClient) async throws -> Void) async -> StoveBLEError? {
             do {
-                try await StoveClient(link: Fixed(response)).setTargetTemperature(celsius: 20)
-                XCTFail("expected an error")
+                try await operation(StoveClient(link: Fixed(response)))
+                return nil
             } catch {
-                XCTAssertEqual(error as? StoveBLEError, expected)
+                return error as? StoveBLEError
             }
         }
+        let refused = await error(from: [1, 0x86, 2]) { try await $0.setTargetTemperature(celsius: 20) }
+        XCTAssertEqual(refused, .modbusException(2))
+        let stray = await error(from: [1, 6, 5]) { _ = try await $0.readClock() }
+        XCTAssertEqual(stray, .unexpectedResponse)
+        let short = await error(from: [1, 3, 2, 0, 0]) { _ = try await $0.readClock() }
+        XCTAssertEqual(short, .unexpectedResponse)
     }
 }

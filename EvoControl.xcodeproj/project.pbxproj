@@ -22,8 +22,10 @@
 		3A6223AA1918AF49017F0D6F /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 635056A2276A43A6696CB786 /* RootView.swift */; };
 		3F01651B9D3DBD92F41C500D /* EvoControlApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03BA1C02294F34DC8A3AC41B /* EvoControlApp.swift */; };
 		40386D67BB5B4639B2C3D66C /* SimulatedStove.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD21B20ABD3B6CC803940957 /* SimulatedStove.swift */; };
+		4BB24ADADBB6D40EBBE51676 /* TurnOnStoveIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 308656F209F89B8171B2206E /* TurnOnStoveIntent.swift */; };
 		4EA7CF9471193D95C8979677 /* ChronoScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B243C1816C95BC9170C5116D /* ChronoScheduleTests.swift */; };
 		53CB37331B7EAA58F4A76875 /* ChronoRegistersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CACECBE1B7E08920A832A38 /* ChronoRegistersTests.swift */; };
+		55EFAC75B10FAA71B7E500D5 /* StoveStore+Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6144D20D10B201CEC72820 /* StoveStore+Shortcuts.swift */; };
 		5EBE1205298D6C75A57FC262 /* StoveState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D575968C9D9E392D55E2E9A /* StoveState.swift */; };
 		6302EF903E0E9EB8696D4804 /* CopyDaysView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8873F49E57501D9BEBD7F7CD /* CopyDaysView.swift */; };
 		6438B71DC323D7B507C484CF /* StoveBLEManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4EA890A194BA5EAB4BC5823 /* StoveBLEManager.swift */; };
@@ -42,9 +44,11 @@
 		B8E7EB767A6949F6D12371B2 /* WheelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FE578C51175877EB30CCDC3 /* WheelTests.swift */; };
 		BCC6A357C67BA60763E83FB6 /* TemperatureDial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 701707641C7AB5CD54A2E59D /* TemperatureDial.swift */; };
 		BF19B88F9FACC6943F566D26 /* DaySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B8208C0889A361FA037D951 /* DaySummary.swift */; };
+		C2550E6BE3C64056BDE669F5 /* TurnOffStoveIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC23801B434D653A6BC7D5BD /* TurnOffStoveIntent.swift */; };
 		C329545920C9DBF5C1ECD806 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5C67DF5A1FCAC17B449889 /* SettingsView.swift */; };
 		C4B15A8DD007D955AAECF07F /* ConnectionBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF6B507BD92CB786A409F466 /* ConnectionBanner.swift */; };
 		C54B952C12CB1F0C3A589686 /* WheelSegment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154AD61A05CA12B9050A8F5E /* WheelSegment.swift */; };
+		CBFB775107FB39D2284226E9 /* StoveShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AE1B1171C1F6798F1BCD1BD /* StoveShortcuts.swift */; };
 		CDDC8B2CD2588D76B3DF83D9 /* StoveClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ABDA30E3B5CD348AB9AA22C /* StoveClock.swift */; };
 		CEFF48423906A4ADADC47ED8 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9173E84678CD8B0C1FDBDD8B /* ScreenshotTests.swift */; };
 		D339E72FB5D6987E5025A2FB /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6B5099D16D216943059AAD8 /* Theme.swift */; };
@@ -89,8 +93,10 @@
 		194B07EEB78854E5F7806C37 /* StoveStore+Shared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StoveStore+Shared.swift"; sourceTree = "<group>"; };
 		1D3D2F46C9888021D5688C18 /* StoveSetting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoveSetting.swift; sourceTree = "<group>"; };
 		24E242C6C7D46150DBECE83F /* EvoControl.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = EvoControl.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2AE1B1171C1F6798F1BCD1BD /* StoveShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoveShortcuts.swift; sourceTree = "<group>"; };
 		2B5B20E4B121C51A238C29E7 /* ArcHitShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcHitShape.swift; sourceTree = "<group>"; };
 		2CCE805025F94B8E484B2FD2 /* EvoControlScreenshots.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = EvoControlScreenshots.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		308656F209F89B8171B2206E /* TurnOnStoveIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnOnStoveIntent.swift; sourceTree = "<group>"; };
 		370F2F09F9B9AD67776A9DAD /* WheelPaint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WheelPaint.swift; sourceTree = "<group>"; };
 		3D6701E5B56E8EFAA302AAA4 /* ModeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeCard.swift; sourceTree = "<group>"; };
 		4B5C67DF5A1FCAC17B449889 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -124,6 +130,7 @@
 		B243C1816C95BC9170C5116D /* ChronoScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChronoScheduleTests.swift; sourceTree = "<group>"; };
 		B8104D1B3161588C9DCDB97A /* StoveToggle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoveToggle.swift; sourceTree = "<group>"; };
 		BADC162076C4604E9E62CBFF /* DayPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayPicker.swift; sourceTree = "<group>"; };
+		BE6144D20D10B201CEC72820 /* StoveStore+Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StoveStore+Shortcuts.swift"; sourceTree = "<group>"; };
 		C2D0085DD37B71D2ED61E976 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 		C79E819EDE70640B1F70F09D /* ChronoSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChronoSchedule.swift; sourceTree = "<group>"; };
 		CBEE23B93FD9B45FF2E792A4 /* AlarmCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmCard.swift; sourceTree = "<group>"; };
@@ -139,6 +146,7 @@
 		E4EA890A194BA5EAB4BC5823 /* StoveBLEManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoveBLEManager.swift; sourceTree = "<group>"; };
 		EE2BD0C08957382A2E8139D5 /* EdilkaminFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdilkaminFrame.swift; sourceTree = "<group>"; };
 		F8C28A5C0B548E0CF21B1F10 /* DiagnosticView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticView.swift; sourceTree = "<group>"; };
+		FC23801B434D653A6BC7D5BD /* TurnOffStoveIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnOffStoveIntent.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -163,6 +171,7 @@
 				1D3D2F46C9888021D5688C18 /* StoveSetting.swift */,
 				717B55E2A415C3F42C5BF530 /* StoveStore.swift */,
 				194B07EEB78854E5F7806C37 /* StoveStore+Shared.swift */,
+				BE6144D20D10B201CEC72820 /* StoveStore+Shortcuts.swift */,
 				B8104D1B3161588C9DCDB97A /* StoveToggle.swift */,
 				370F2F09F9B9AD67776A9DAD /* WheelPaint.swift */,
 			);
@@ -175,6 +184,7 @@
 				851A81814BE2B59121516657 /* Assets.xcassets */,
 				03BA1C02294F34DC8A3AC41B /* EvoControlApp.swift */,
 				FF2248B3E1699B5022023F6C /* BLE */,
+				8503DEF344EBE114E050905C /* Intents */,
 				20925DB0BE3EFFEC769A3C15 /* Store */,
 				B0DE86AB8345A3ECBF2A3B00 /* Views */,
 			);
@@ -251,6 +261,16 @@
 				C2D0085DD37B71D2ED61E976 /* Shared.xcconfig */,
 			);
 			path = Config;
+			sourceTree = "<group>";
+		};
+		8503DEF344EBE114E050905C /* Intents */ = {
+			isa = PBXGroup;
+			children = (
+				2AE1B1171C1F6798F1BCD1BD /* StoveShortcuts.swift */,
+				FC23801B434D653A6BC7D5BD /* TurnOffStoveIntent.swift */,
+				308656F209F89B8171B2206E /* TurnOnStoveIntent.swift */,
+			);
+			path = Intents;
 			sourceTree = "<group>";
 		};
 		B0DE86AB8345A3ECBF2A3B00 /* Views */ = {
@@ -366,11 +386,11 @@
 				};
 			};
 			buildConfigurationList = ADC1F78764480D62EFA8943C /* Build configuration list for PBXProject "EvoControl" */;
-			developmentRegion = en;
+			developmentRegion = fr;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
-				en,
+				fr,
 			);
 			mainGroup = 7157949388890FFB5DBB22CF;
 			minimizedProjectReferenceProxies = 1;
@@ -439,12 +459,16 @@
 				EC478EFE039CE79F036461B5 /* StoveHaptics.swift in Sources */,
 				0C2B364406118CFC67054421 /* StoveLink.swift in Sources */,
 				D6EA3B83728E178C8CA8956C /* StoveSetting.swift in Sources */,
+				CBFB775107FB39D2284226E9 /* StoveShortcuts.swift in Sources */,
 				5EBE1205298D6C75A57FC262 /* StoveState.swift in Sources */,
 				F8F16F1911B8817BC32FB615 /* StoveStore+Shared.swift in Sources */,
+				55EFAC75B10FAA71B7E500D5 /* StoveStore+Shortcuts.swift in Sources */,
 				B7CC6132C5070F275E93E4DD /* StoveStore.swift in Sources */,
 				F2204F8132CFD2D55BECFDBF /* StoveToggle.swift in Sources */,
 				BCC6A357C67BA60763E83FB6 /* TemperatureDial.swift in Sources */,
 				D339E72FB5D6987E5025A2FB /* Theme.swift in Sources */,
+				C2550E6BE3C64056BDE669F5 /* TurnOffStoveIntent.swift in Sources */,
+				4BB24ADADBB6D40EBBE51676 /* TurnOnStoveIntent.swift in Sources */,
 				319CA612A513CEA38A388D69 /* WheelPaint.swift in Sources */,
 				C54B952C12CB1F0C3A589686 /* WheelSegment.swift in Sources */,
 			);
