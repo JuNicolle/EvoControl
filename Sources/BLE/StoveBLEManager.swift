@@ -150,7 +150,7 @@ final class StoveBLEManager: NSObject, StoveConnection {
     }
 
     /// The periodic state reads would push everything useful out of the log: keep the
-    /// writes, plus the reads of the clock and of the schedules. Failures are always kept.
+    /// writes, plus the reads of the clock, schedules and alarm log. Failures are always kept.
     nonisolated static func isWorthLogging(_ command: [UInt8]) -> Bool {
         guard command.count >= 4, command[1] == 3 else { return true }
         let register = UInt16(command[2]) << 8 | UInt16(command[3])
