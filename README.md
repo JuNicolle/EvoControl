@@ -49,7 +49,9 @@ Your stove needs to actually support local Bluetooth control (it advertises itse
 - Weekly schedule painted on a 24 h wheel, copy a day to others; the stove's clock is
   set from the phone when wrong
 - Siri and Shortcuts: switch on (always asks for confirmation) and off
-- Pellet reserve indicator, alarm display and acknowledgment
+- Pellet reserve indicator
+- Alarms: code, cause and what to do (from the Cherie 9/11 Evo manual), acknowledgment,
+  and the stove's own alarm history
 - Haptics, light and dark themes, shareable Bluetooth log
 
 Fan 2/3 controls only appear if your stove actually reports having them. Scheduling

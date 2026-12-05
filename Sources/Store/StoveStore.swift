@@ -22,6 +22,10 @@ final class StoveStore {
     /// Number of user commands in flight.
     private(set) var busyCount = 0
     private(set) var stoveClock: StoveClock?
+    /// The stove's alarm log, `nil` until read.
+    private(set) var alarmHistory: [AlarmRecord]?
+    private(set) var alarmHistoryError: String?
+    private(set) var isLoadingAlarmHistory = false
 
     // Weekly schedule being edited.
     private(set) var schedule: ChronoSchedule?
@@ -125,6 +129,8 @@ final class StoveStore {
         schedule = nil
         scheduleOnStove = nil
         stoveClock = nil
+        alarmHistory = nil
+        alarmHistoryError = nil
         observe(connection)
         connectionState = connection.state
         connection.connect()
@@ -263,6 +269,18 @@ final class StoveStore {
 
     func acknowledgeAlarm() async {
         await perform { try await self.client.acknowledgeAlarm() }
+    }
+
+    func loadAlarmHistory() async {
+        guard canControl, !isLoadingAlarmHistory else { return }
+        isLoadingAlarmHistory = true
+        defer { isLoadingAlarmHistory = false }
+        do {
+            alarmHistory = try await queue.run { try await self.client.readAlarmHistory() }
+            alarmHistoryError = nil
+        } catch {
+            alarmHistoryError = error.localizedDescription
+        }
     }
 
     // MARK: - Debounced settings

@@ -47,7 +47,6 @@ struct StoveClient {
         let chronoOnOff = try await readRegister(EdilkaminRegisters.readChronoOnOff)
         let chronoEconomy = try await readRegister(EdilkaminRegisters.readChronoEconomyPreset)
         let chronoComfort = try await readRegister(EdilkaminRegisters.readChronoComfortPreset)
-        let operatingState = try await readRegister(EdilkaminRegisters.readOperatingState)
         let alarm = try await readRegister(EdilkaminRegisters.readAlarmCode)
         let warnings = try await readData(EdilkaminRegisters.readWarningFlags)
         let fans = EdilkaminRegisters.FanConfiguration(
@@ -76,7 +75,6 @@ struct StoveClient {
             isChronoOn: chronoOnOff & 0x0001 != 0,
             chronoEconomyPreset: Double(chronoEconomy) / 10,
             chronoComfortPreset: Double(chronoComfort) / 10,
-            operatingState: operatingState,
             alarmCode: UInt8(alarm >> 8)
         )
     }
@@ -134,7 +132,7 @@ struct StoveClient {
 
     /// The stove only accepts a reset while reporting an alarm and switched off.
     func acknowledgeAlarm() async throws {
-        guard try await readRegister(EdilkaminRegisters.readOperatingState) == 7 else {
+        guard try await readRegister(EdilkaminRegisters.readAlarmCode) >> 8 != 0 else {
             throw StoveBLEError.rejected("Aucune alarme active à acquitter.")
         }
         let current = try await readRegister(EdilkaminRegisters.readOnOffRegister)
@@ -142,6 +140,19 @@ struct StoveClient {
             throw StoveBLEError.rejected("Éteignez le poêle avant d'acquitter l'alarme.")
         }
         try await send(EdilkaminRegisters.writeAlarmReset(preservingOtherBitsAs: current))
+    }
+
+    /// The stove's alarm log, most recent first.
+    func readAlarmHistory() async throws -> [AlarmRecord] {
+        let stored = Int(try await readRegister(EdilkaminRegisters.readAlarmCount) & 0xFF)
+        let total = min(stored, AlarmHistory.capacity)
+        var records: [AlarmRecord] = []
+        for first in stride(from: 0, to: total, by: AlarmHistory.entriesPerRead) {
+            let count = min(AlarmHistory.entriesPerRead, total - first)
+            let data = try await readData(EdilkaminRegisters.readAlarmLog(first: first, count: count))
+            records += AlarmHistory.decode(data)
+        }
+        return AlarmHistory.sorted(records)
     }
 
     // MARK: - Schedule and clock

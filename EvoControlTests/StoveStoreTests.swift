@@ -205,7 +205,6 @@ final class StoveStoreTests: XCTestCase {
     }
 
     func testAlarmCanBeAcknowledgedOnceOff() async {
-        stove.registers[0x02E5] = 7
         stove.registers[0x02E6] = 0x0300
         stove.registers[0x031C] = 0
         await connect()

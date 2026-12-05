@@ -55,10 +55,15 @@ enum EdilkaminRegisters {
     /// byte unrelated to what we sent, power byte exactly as written).
     static let readPowerLevel = read(0x0529)
     static let readAutomaticMode = read(0x0523)  // bit 0 of the high byte = automatic mode
-    /// Operating/status code. Alarm-reset is only accepted while this reads 7 ("alarm").
-    static let readOperatingState = read(0x02E5)
-    /// High byte = current alarm code (0 = none), once `readOperatingState` reports 7.
+    /// High byte = current alarm code (0 = none), as read by the official app.
     static let readAlarmCode = read(0x02E6)
+    /// Low byte = number of entries in the alarm log.
+    static let readAlarmCount = read(0x033A)
+    /// `count` entries of the alarm log from `first` — see `AlarmHistory`.
+    static func readAlarmLog(first: Int, count: Int) -> Command {
+        let size = AlarmHistory.registersPerEntry
+        return read(0x033C + UInt16(first * size), count: UInt16(count * size))
+    }
     /// Two registers (4 data bytes): pellet reserve is bit 2 of the second data byte.
     static let readWarningFlags = read(0x02F4, count: 2)
     /// Low byte decodes which fan controls the stove actually has — see
