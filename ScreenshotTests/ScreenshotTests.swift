@@ -40,6 +40,9 @@ final class ScreenshotTests: XCTestCase {
 
             app.buttons["Réglages"].tap()
             attach("\(theme)-6-settings", of: app)
+            app.buttons["Historique des alarmes"].tap()
+            XCTAssertTrue(app.staticTexts["A04 · Échec de l'allumage"].waitForExistence(timeout: 5))
+            attach("\(theme)-7-alarm-history", of: app)
             app.terminate()
         }
     }

@@ -12,7 +12,7 @@ final class SimulatedStove: StoveConnection {
 
     var registers: [UInt16: UInt16] = [
         0x031C: 0x0001, 0x02E9: 214, 0x0525: 210, 0x0529: 0x0303, 0x0523: 0x0001, 0x052B: 0,
-        0x0522: 0x0000, 0x04CC: 160, 0x04CD: 200, 0x02E5: 0, 0x02E6: 0, 0x02F4: 0, 0x02F5: 0,
+        0x0522: 0x0000, 0x04CC: 160, 0x04CD: 200, 0x02E6: 0, 0x02F4: 0, 0x02F5: 0,
         0x0548: 0x0002, 0x052A: 0x0006,
     ]
     /// Every command received, oldest first.
@@ -31,6 +31,19 @@ final class SimulatedStove: StoveConnection {
             store(schedule.encoded(), from: program.register)
         }
         store(StoveClock(date: Date()).writePayload, from: 0x0316)
+        storeAlarmLog([(3, Date(timeIntervalSinceNow: -40 * 86_400)), (4, Date(timeIntervalSinceNow: -3 * 86_400))])
+    }
+
+    /// Fills the alarm log, oldest first.
+    func storeAlarmLog(_ entries: [(code: UInt8, date: Date)]) {
+        registers[0x033A] = UInt16(entries.count)
+        for (index, entry) in entries.enumerated() {
+            let seconds = UInt32(entry.date.timeIntervalSince1970)
+            let first = 0x033C + UInt16(index * AlarmHistory.registersPerEntry)
+            registers[first] = UInt16(seconds & 0xFFFF)
+            registers[first + 1] = UInt16(seconds >> 16)
+            registers[first + 2] = UInt16(entry.code)
+        }
     }
 
     func connect() { state = .ready }

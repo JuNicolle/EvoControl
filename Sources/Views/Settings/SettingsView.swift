@@ -41,6 +41,9 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink("Historique des alarmes") {
+                        AlarmHistoryView(store: store)
+                    }
                     NavigationLink("Journal Bluetooth") {
                         DiagnosticView(log: store.exchangeLog)
                     }

@@ -12,7 +12,7 @@ struct HomeView: View {
                     ErrorBanner(message: error, dismiss: store.dismissError)
                 }
                 if let state = store.snapshot, state.hasAlarm {
-                    AlarmCard(store: store, alarmCode: state.alarmCode)
+                    AlarmCard(store: store, alarm: StoveAlarm(code: state.alarmCode))
                 }
                 Group {
                     TemperatureDial(store: store)

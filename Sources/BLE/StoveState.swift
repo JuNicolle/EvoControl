@@ -17,8 +17,7 @@ struct StoveState: Equatable, Sendable, Codable {
     /// encoding as `target` — see `EdilkaminRegisters.writeChronoEconomyPreset`.
     var chronoEconomyPreset: Double
     var chronoComfortPreset: Double
-    /// Operating/status code (7 = alarm) and the alarm code itself (0 = none).
-    var operatingState: UInt16
+    /// Current alarm code, 0 = none — see `StoveAlarm`.
     var alarmCode: UInt8
-    var hasAlarm: Bool { operatingState == 7 && alarmCode != 0 }
+    var hasAlarm: Bool { alarmCode != 0 }
 }

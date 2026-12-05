@@ -36,6 +36,7 @@ final class StoveBLEManager: NSObject, StoveConnection {
     private var requestID = 0
     private var searchTimeout: Task<Void, Never>?
     private let queue = AsyncSerialQueue()
+    private var lastAlarmResponse: [UInt8]?
 
     // MARK: - Connection
 
@@ -131,7 +132,7 @@ final class StoveBLEManager: NSObject, StoveConnection {
                     pending.resume(throwing: StoveBLEError.timeout)
                 }
             }
-            if Self.isWorthLogging(command.bytes) {
+            if Self.isWorthLogging(command.bytes) || isNewAlarm(command.bytes, response: response) {
                 logExchange("\(Date().formatted(date: .omitted, time: .standard))\n→ \(Self.hex(command.bytes))\n← \(Self.hex(response))")
             }
             return response
@@ -141,12 +142,21 @@ final class StoveBLEManager: NSObject, StoveConnection {
         }
     }
 
+    /// The alarm code is polled: log it only when it changes, to check it on a real fault.
+    private func isNewAlarm(_ command: [UInt8], response: [UInt8]) -> Bool {
+        guard command == EdilkaminRegisters.readAlarmCode.bytes, response != lastAlarmResponse else { return false }
+        lastAlarmResponse = response
+        return true
+    }
+
     /// The periodic state reads would push everything useful out of the log: keep the
     /// writes, plus the reads of the clock and of the schedules. Failures are always kept.
     nonisolated static func isWorthLogging(_ command: [UInt8]) -> Bool {
         guard command.count >= 4, command[1] == 3 else { return true }
         let register = UInt16(command[2]) << 8 | UInt16(command[3])
+        let alarmLog = 0x033A..<UInt16(0x033C + AlarmHistory.capacity * AlarmHistory.registersPerEntry)
         return [0x0316, ChronoProgram.temperature.register, ChronoProgram.power.register].contains(register)
+            || alarmLog.contains(register)
     }
 
     private static func hex(_ bytes: [UInt8]) -> String {
