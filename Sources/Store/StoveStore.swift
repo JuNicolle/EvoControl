@@ -40,6 +40,7 @@ final class StoveStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private let pollInterval: Duration
+    @ObservationIgnored private let notifier: any Notifying
     @ObservationIgnored private let queue = AsyncSerialQueue()
     @ObservationIgnored private var debouncers: [StoveSetting: Task<Void, Never>] = [:]
     @ObservationIgnored private var polling: Task<Void, Never>?
@@ -47,13 +48,16 @@ final class StoveStore {
     @ObservationIgnored private(set) var connectionTask: Task<Void, Never>?
 
     private static let snapshotKey = "lastStoveState"
+    private static let notifiedAlarmKey = "lastNotifiedAlarm"
 
     init(
         connection: any StoveConnection,
         defaults: UserDefaults = .standard,
         debounce: Duration = .seconds(1),
-        pollInterval: Duration = .seconds(20)
+        pollInterval: Duration = .seconds(20),
+        notifier: any Notifying = SilentNotifier()
     ) {
+        self.notifier = notifier
         self.connection = connection
         self.realConnection = connection
         self.defaults = defaults
@@ -157,6 +161,7 @@ final class StoveStore {
                 report(error)
             }
             if connectionState == .ready { startPolling() }
+            await updateReminders()
         }
     }
 
@@ -199,6 +204,7 @@ final class StoveStore {
         guard connection.state == .ready else { return }
         snapshot = state
         isFresh = true
+        await notifyAlarmIfNew(state.alarmCode)
         if !isPreview, let data = try? JSONEncoder().encode(state) {
             defaults.set(data, forKey: Self.snapshotKey)
         }
@@ -264,7 +270,9 @@ final class StoveStore {
         pendingToggles[toggle] = on
         defer { pendingToggles[toggle] = nil }
         let kind: Feedback.Kind = toggle == .power ? (on ? .powerOn : .powerOff) : .success
-        return await perform(success: kind) { try await toggle.send(on, with: self.client) }
+        let done = await perform(success: kind) { try await toggle.send(on, with: self.client) }
+        if done, toggle == .chrono || toggle == .automatic { await updateReminders() }
+        return done
     }
 
     func acknowledgeAlarm() async {
@@ -357,7 +365,7 @@ final class StoveStore {
     func sendSchedule() async -> Bool {
         guard let edited = schedule else { return false }
         let program = scheduleProgram
-        return await perform {
+        let done = await perform {
             try await self.client.writeSchedule(edited, program: program)
             let stored = try await self.client.readSchedule(program)
             self.scheduleOnStove = stored
@@ -365,6 +373,45 @@ final class StoveStore {
                 throw StoveBLEError.rejected("Le poêle n'a pas enregistré la programmation telle qu'envoyée.")
             }
         }
+        if done { await updateReminders() }
+        return done
+    }
+
+    // MARK: - Notifications
+
+    private func isEnabled(_ key: String) -> Bool {
+        defaults.object(forKey: key) as? Bool ?? true
+    }
+
+    /// Plans a warning one hour before each upcoming start of the weekly schedule.
+    /// Reads the program the stove follows; when that fails the earlier plan is kept.
+    func updateReminders() async {
+        guard !isPreview, let snapshot else { return }
+        guard isEnabled(PreferenceKey.scheduleReminder), snapshot.isChronoOn else {
+            await notifier.replaceReminders([])
+            return
+        }
+        let program = ChronoProgram(automaticMode: snapshot.automaticMode)
+        guard let read = try? await queue.run({ try await self.client.readSchedule(program) }) else { return }
+        let now = Date()
+        let starts = ScheduleReminder.upcomingStarts(in: read, after: now)
+        await notifier.replaceReminders(ScheduleReminder.notices(for: starts, now: now))
+    }
+
+    /// Warns once per alarm, even when the app is no longer on screen.
+    private func notifyAlarmIfNew(_ code: UInt8) async {
+        guard !isPreview else { return }
+        let last = defaults.integer(forKey: Self.notifiedAlarmKey)
+        guard code != 0 else {
+            if last != 0 { defaults.removeObject(forKey: Self.notifiedAlarmKey) }
+            return
+        }
+        guard Int(code) != last, isEnabled(PreferenceKey.alarmNotice) else { return }
+        defaults.set(Int(code), forKey: Self.notifiedAlarmKey)
+        let alarm = StoveAlarm(code: code)
+        await notifier.post(
+            Notice(
+                id: "alarm-\(code)", title: "Alarme du poêle : \(alarm.label)", body: alarm.title, fireDate: nil))
     }
 
     // MARK: - Messages

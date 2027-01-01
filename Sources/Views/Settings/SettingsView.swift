@@ -6,6 +6,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(PreferenceKey.appearance) private var appearance: Appearance = .system
     @AppStorage(PreferenceKey.haptics) private var haptics = true
+    @AppStorage(PreferenceKey.scheduleReminder) private var scheduleReminder = true
+    @AppStorage(PreferenceKey.alarmNotice) private var alarmNotice = true
 
     var body: some View {
         NavigationStack {
@@ -16,6 +18,16 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     Toggle("Retours haptiques", isOn: $haptics)
+                }
+
+                Section {
+                    Toggle("Rappel avant l'allumage programmé", isOn: $scheduleReminder)
+                        .onChange(of: scheduleReminder) { Task { await store.updateReminders() } }
+                    Toggle("Alerte en cas d'alarme", isOn: $alarmNotice)
+                } header: {
+                    Text("Notifications")
+                } footer: {
+                    Text("Le rappel prévient 1 h avant chaque allumage de la programmation ; il est mis à jour à chaque connexion au poêle. L'alerte d'alarme n'arrive que si l'app est ouverte près du poêle : le Bluetooth est libéré quand vous la quittez.")
                 }
 
                 Section {
