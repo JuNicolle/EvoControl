@@ -1,6 +1,6 @@
 import AppIntents
 
-/// Phrases Siri understands without any setup. `applicationName` is "Poêle".
+/// Phrases Siri understands without any setup. `applicationName` is "EvoControl".
 struct StoveShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
