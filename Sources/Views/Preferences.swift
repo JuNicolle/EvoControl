@@ -25,4 +25,6 @@ enum Appearance: String, CaseIterable, Identifiable {
 enum PreferenceKey {
     static let appearance = "appearance"
     static let haptics = "hapticsEnabled"
+    static let scheduleReminder = "scheduleReminderEnabled"
+    static let alarmNotice = "alarmNoticeEnabled"
 }
