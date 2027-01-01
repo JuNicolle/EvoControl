@@ -8,7 +8,7 @@ struct RootView: View {
     var body: some View {
         NavigationStack {
             HomeView(store: store)
-                .navigationTitle("Poêle")
+                .navigationTitle("EvoControl")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
